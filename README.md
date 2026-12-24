@@ -27,42 +27,51 @@ The model must be available at `models/EMBER2024_PE.model`. The analyzer does no
 
 ## Setup
 
-The bundled upstream package declares Python 3.10 or newer. From the project directory, create a virtual environment and install the dependencies. The following commands use Windows PowerShell:
+Run these commands in Windows PowerShell from the project directory. Python 3.10 or newer and internet access to PyPI and GitHub are required.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\Activate.ps1
+python -c "import sys; print(sys.executable)"
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip check
+python -c "import numpy, lightgbm; from thrember.features import PEFeatureExtractor; print('Dependencies OK; feature dimensions:', PEFeatureExtractor().dim)"
+New-Item -ItemType Directory -Force builds | Out-Null
+python main.py
 ```
 
-If the `EMBER2024/` source checkout is present:
+Stop if an installation or verification command fails. After activation, the prompt usually starts with `(.venv)`. Check that the printed interpreter path ends with this project's `.venv\Scripts\python.exe`. Run the remaining commands in the same terminal. Configure your IDE to use `.venv/Scripts/python.exe` as well.
+
+Activate the environment again whenever you open a new PowerShell terminal. To leave the environment, run `deactivate`.
+
+`requirements.txt` installs the upstream `thrember` package directly from a GitHub source archive, including its dependencies. Git and a local `EMBER2024/` folder are not required. The upstream source currently follows its main branch rather than a pinned revision. Use an extractor version compatible with your model; equal feature dimensions alone do not guarantee compatible feature ordering.
+
+The Polars compatibility runtime is included to avoid CPU feature detection problems encountered with the default runtime in some environments. See the [Polars installation guide](https://docs.pola.rs/user-guide/installation/).
+
+### Signify import error
+
+If `SignedPEFile` cannot be imported, activate the virtual environment and reinstall the requirements. `signify==0.7.1` is pinned because older thrember versions require both the pre-0.9 import API and the pre-0.8 certificate collection API. See the [upstream compatibility issue](https://github.com/FutureComputing4AI/EMBER2024/issues/13).
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ./EMBER2024
-.\.venv\Scripts\python.exe -m pip install numpy lightgbm
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -c "import sys; from signify.authenticode import SignedPEFile; from thrember.features import PEFeatureExtractor; print(sys.executable); print(PEFeatureExtractor().dim)"
 ```
 
-If the source checkout is absent, obtain it from the upstream repository before running the installation commands above:
+### CertificateStore error on signed files
 
-```powershell
-git clone https://github.com/FutureComputing4AI/EMBER2024.git EMBER2024
-```
-
-Use an extractor version compatible with your model. Matching feature dimensions is necessary, but does not by itself guarantee matching feature definitions or ordering.
-
-### Is the EMBER2024 folder required?
-
-`main.py` imports `PEFeatureExtractor` from the installed `thrember` package; it does not load code or data directly from `EMBER2024/`. After a regular installation with `pip install ./EMBER2024`, this folder is optional for running the analyzer. Keep it if you want to inspect or modify the upstream code or reinstall from that local source.
-
-An editable installation (`pip install -e ./EMBER2024`) still depends on the source folder. Before removing a checkout used by an editable installation, reinstall the package without `-e`. Keep the model in `models/` regardless of whether you retain the source checkout.
+Older thrember versions slice a certificate collection that Signify 0.8+ exposes as an iterable CertificateStore. This can fail only when signed files are processed, even if the import check passes. The requirements pin Signify 0.7.1 for compatibility; see the [upstream issue](https://github.com/FutureComputing4AI/EMBER2024/issues/14). After reinstalling requirements, retry the affected file. Do not suppress this exception or replace signature features with zeros, as that changes the model input.
 
 ## Usage
 
 1. Place the compatible model at `models/EMBER2024_PE.model`.
 2. Create `builds/` if necessary and place PE files directly inside it.
-3. Run the analyzer:
+3. Activate the virtual environment in your current terminal and run the analyzer:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\Activate.ps1
+python main.py
 ```
 
 Paths are resolved relative to `main.py`. The script scans only the top level of `builds/`, accepts extensions case-insensitively, and processes matching files in sorted order. It does not accept command-line options or scan subdirectories.

@@ -1,0 +1,6 @@
+numpy
+# thrember uses the pre-0.8 certificate collection API.
+signify==0.7.1
+lightgbm>=4.6.0
+polars[rtcompat]>=1.33.0
+thrember @ https://github.com/FutureComputing4AI/EMBER2024/archive/refs/heads/main.zip
